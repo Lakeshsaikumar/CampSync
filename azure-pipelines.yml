@@ -5,6 +5,7 @@
 
 
 
+
 trigger:
 - main
 
@@ -15,46 +16,95 @@ variables:
   buildConfiguration: 'Release'
 
 steps:
+# Install .NET 8
 - task: UseDotNet@2
   displayName: 'Install .NET 8 SDK'
   inputs:
     packageType: 'sdk'
     version: '8.x'
 
+# Locate project files
 - script: |
-    echo "===== BACKEND PROJECT FILES ====="
-    find Backend -type f \( -name "*.csproj" -o -name "*.sln" \)
+    echo "Searching for Backend and Frontend projects..."
 
-    echo "===== FRONTEND PROJECT FILES ====="
-    find Frontend -type f \( -name "*.csproj" -o -name "*.sln" \)
-  displayName: 'Locate all project files'
+    BACKEND=$(find Backend -name "*.csproj" -print -quit)
+    FRONTEND=$(find Frontend -name "*.csproj" -print -quit)
 
+    if [ -z "$BACKEND" ]; then
+      echo "Backend project not found"
+      exit 1
+    fi
+
+    if [ -z "$FRONTEND" ]; then
+      echo "Frontend project not found"
+      exit 1
+    fi
+
+    echo "Backend: $BACKEND"
+    echo "Frontend: $FRONTEND"
+
+    echo "##vso[task.setvariable variable=BackendProject]$BACKEND"
+    echo "##vso[task.setvariable variable=FrontendProject]$FRONTEND"
+  displayName: 'Locate Projects'
+
+# Restore Backend
 - script: |
-    for project in $(find Backend -name "*.csproj"); do
-      echo "Restoring $project"
-      dotnet restore "$project"
-    done
+    dotnet restore "$(BackendProject)"
   displayName: 'Restore Backend'
 
+# Restore Frontend
 - script: |
-    for project in $(find Frontend -name "*.csproj"); do
-      echo "Restoring $project"
-      dotnet restore "$project"
-    done
+    dotnet restore "$(FrontendProject)"
   displayName: 'Restore Frontend'
 
+# Build Backend
 - script: |
-    for project in $(find Backend -name "*.csproj"); do
-      echo "Building $project"
-      dotnet build "$project" --configuration $(buildConfiguration) --no-restore
-    done
+    dotnet build "$(BackendProject)" --configuration Release --no-restore
   displayName: 'Build Backend'
 
+# Build Frontend
 - script: |
-    for project in $(find Frontend -name "*.csproj"); do
-      echo "Building $project"
-      dotnet build "$project" --configuration $(buildConfiguration) --no-restore
-    done
+    dotnet build "$(FrontendProject)" --configuration Release --no-restore
   displayName: 'Build Frontend'
 
+# Publish Backend
+- script: |
+    dotnet publish "$(BackendProject)" \
+      --configuration Release \
+      --output "$(Build.ArtifactStagingDirectory)/backend"
+  displayName: 'Publish Backend'
 
+# Publish Frontend
+- script: |
+    dotnet publish "$(FrontendProject)" \
+      --configuration Release \
+      --output "$(Build.ArtifactStagingDirectory)/frontend"
+  displayName: 'Publish Frontend'
+
+# Create Backend ZIP
+- task: ArchiveFiles@2
+  displayName: 'Archive Backend'
+  inputs:
+    rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/backend'
+    includeRootFolder: false
+    archiveType: 'zip'
+    archiveFile: '$(Build.ArtifactStagingDirectory)/backend.zip'
+    replaceExistingArchive: true
+
+# Create Frontend ZIP
+- task: ArchiveFiles@2
+  displayName: 'Archive Frontend'
+  inputs:
+    rootFolderOrFile: '$(Build.ArtifactStagingDirectory)/frontend'
+    includeRootFolder: false
+    archiveType: 'zip'
+    archiveFile: '$(Build.ArtifactStagingDirectory)/frontend.zip'
+    replaceExistingArchive: true
+
+# Publish artifacts for Classic Release
+- task: PublishBuildArtifacts@1
+  displayName: 'Publish Build Artifacts'
+  inputs:
+    PathtoPublish: '$(Build.ArtifactStagingDirectory)'
+    ArtifactName: 'drop'
+    publishLocation: 'Container'
