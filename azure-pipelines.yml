@@ -1,0 +1,50 @@
+# Starter pipeline
+# Start with a minimal pipeline that you can customize to build and deploy your code.
+# Add steps that build, run tests, deploy, and more:
+# https://aka.ms/yaml
+
+
+trigger:
+  - main
+
+pool:
+  vmImage: 'ubuntu-latest'
+
+variables:
+  buildConfiguration: 'Release'
+
+steps:
+  - task: UseDotNet@2
+    displayName: 'Install .NET 8 SDK'
+    inputs:
+      packageType: 'sdk'
+      version: '8.x'
+
+  - script: dotnet restore Backend
+    displayName: 'Restore Backend'
+
+  - script: dotnet restore Frontend
+    displayName: 'Restore Frontend'
+
+  - script: dotnet build Backend --configuration $(buildConfiguration) --no-restore
+    displayName: 'Build Backend'
+
+  - script: dotnet build Frontend --configuration $(buildConfiguration) --no-restore
+    displayName: 'Build Frontend'
+
+  - script: dotnet test Backend --configuration $(buildConfiguration)
+    displayName: 'Test Backend'
+    continueOnError: true
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish Backend Artifact'
+    inputs:
+      PathtoPublish: 'Backend'
+      ArtifactName: 'Backend'
+
+  - task: PublishBuildArtifacts@1
+    displayName: 'Publish Frontend Artifact'
+    inputs:
+      PathtoPublish: 'Frontend'
+      ArtifactName: 'Frontend'
+
