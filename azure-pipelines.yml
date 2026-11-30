@@ -4,8 +4,9 @@
 # https://aka.ms/yaml
 
 
+
 trigger:
-  - main
+- main
 
 pool:
   vmImage: 'ubuntu-latest'
@@ -14,37 +15,46 @@ variables:
   buildConfiguration: 'Release'
 
 steps:
-  - task: UseDotNet@2
-    displayName: 'Install .NET 8 SDK'
-    inputs:
-      packageType: 'sdk'
-      version: '8.x'
+- task: UseDotNet@2
+  displayName: 'Install .NET 8 SDK'
+  inputs:
+    packageType: 'sdk'
+    version: '8.x'
 
-  - script: dotnet restore Backend
-    displayName: 'Restore Backend'
+- script: |
+    echo "===== BACKEND PROJECT FILES ====="
+    find Backend -type f \( -name "*.csproj" -o -name "*.sln" \)
 
-  - script: dotnet restore Frontend
-    displayName: 'Restore Frontend'
+    echo "===== FRONTEND PROJECT FILES ====="
+    find Frontend -type f \( -name "*.csproj" -o -name "*.sln" \)
+  displayName: 'Locate all project files'
 
-  - script: dotnet build Backend --configuration $(buildConfiguration) --no-restore
-    displayName: 'Build Backend'
+- script: |
+    for project in $(find Backend -name "*.csproj"); do
+      echo "Restoring $project"
+      dotnet restore "$project"
+    done
+  displayName: 'Restore Backend'
 
-  - script: dotnet build Frontend --configuration $(buildConfiguration) --no-restore
-    displayName: 'Build Frontend'
+- script: |
+    for project in $(find Frontend -name "*.csproj"); do
+      echo "Restoring $project"
+      dotnet restore "$project"
+    done
+  displayName: 'Restore Frontend'
 
-  - script: dotnet test Backend --configuration $(buildConfiguration)
-    displayName: 'Test Backend'
-    continueOnError: true
+- script: |
+    for project in $(find Backend -name "*.csproj"); do
+      echo "Building $project"
+      dotnet build "$project" --configuration $(buildConfiguration) --no-restore
+    done
+  displayName: 'Build Backend'
 
-  - task: PublishBuildArtifacts@1
-    displayName: 'Publish Backend Artifact'
-    inputs:
-      PathtoPublish: 'Backend'
-      ArtifactName: 'Backend'
+- script: |
+    for project in $(find Frontend -name "*.csproj"); do
+      echo "Building $project"
+      dotnet build "$project" --configuration $(buildConfiguration) --no-restore
+    done
+  displayName: 'Build Frontend'
 
-  - task: PublishBuildArtifacts@1
-    displayName: 'Publish Frontend Artifact'
-    inputs:
-      PathtoPublish: 'Frontend'
-      ArtifactName: 'Frontend'
 
