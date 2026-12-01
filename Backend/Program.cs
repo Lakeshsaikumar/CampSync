@@ -115,6 +115,23 @@ builder.Services.AddAuthentication(
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+// Homepage
+app.MapGet("/", () =>
+{
+    return Results.Content("""
+        <html>
+        <head>
+            <title>CampSync API</title>
+        </head>
+        <body style="font-family: Arial; text-align: center; padding: 80px;">
+            <h1>Welcome to CampSync API!</h1>
+            <h3>Your backend application is running successfully.</h3>
+            <p>API Status: Healthy</p>
+            <a href="/health">Check API Health</a>
+        </body>
+        </html>
+        """, "text/html");
+}).AllowAnonymous();
 
 // Swagger
 if (app.Environment.IsDevelopment())
