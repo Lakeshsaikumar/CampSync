@@ -126,12 +126,10 @@ if (app.Environment.IsDevelopment())
 // Health Check - No JWT required
 app.MapGet("/health", () =>
 {
-    return Results.Ok(new
-    {
-        status = "Healthy",
-        message = "API is running"
-    });
+    return Results.Ok("Healthy");
 }).AllowAnonymous();
+
+app.MapControllers();
 
 // Middleware
 app.UseHttpsRedirection();
