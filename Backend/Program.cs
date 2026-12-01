@@ -52,15 +52,15 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     )
 );
 
-// JWT Configuration
-var jwtKey = builder.Configuration["JwtSettings:Key"];
-var jwtIssuer = builder.Configuration["JwtSettings:Issuer"];
-var jwtAudience = builder.Configuration["JwtSettings:Audience"];
+// JWT Configuration - Same Azure setting name: Jwt__Key
+var jwtKey = builder.Configuration["Jwt:Key"];
+var jwtIssuer = builder.Configuration["Jwt:Issuer"];
+var jwtAudience = builder.Configuration["Jwt:Audience"];
 
 if (string.IsNullOrWhiteSpace(jwtKey))
 {
     throw new InvalidOperationException(
-        "JwtSettings:Key is missing from configuration."
+        "Jwt:Key is missing from Azure configuration."
     );
 }
 
@@ -68,7 +68,7 @@ if (string.IsNullOrWhiteSpace(jwtIssuer) ||
     string.IsNullOrWhiteSpace(jwtAudience))
 {
     throw new InvalidOperationException(
-        "JwtSettings:Issuer or JwtSettings:Audience is missing."
+        "Jwt:Issuer or Jwt:Audience is missing from configuration."
     );
 }
 
@@ -97,7 +97,6 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
-// Middleware Configuration
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
