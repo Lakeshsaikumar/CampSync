@@ -8,10 +8,12 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// Controllers
 builder.Services.AddControllers();
 
 builder.Services.AddEndpointsApiExplorer();
 
+// Swagger Configuration
 builder.Services.AddSwaggerGen(c =>
 {
     c.SwaggerDoc("v1", new OpenApiInfo
@@ -53,38 +55,41 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
 );
 
 // JWT Configuration
-// Uses your existing Azure environment variable names.
+// Uses JwtSettings consistently with AuthController.cs
 
-var jwtKey = builder.Configuration["Jwt:Key"]
-             ?? Environment.GetEnvironmentVariable("Jwt__Key");
-
-var jwtIssuer = builder.Configuration["Jwt:Issuer"]
-                ?? Environment.GetEnvironmentVariable("Jwt__Issuer");
-
-var jwtAudience = builder.Configuration["Jwt:Audience"]
-                  ?? Environment.GetEnvironmentVariable("Jwt__Audience");
+var jwtKey = builder.Configuration["JwtSettings:Key"];
+var jwtIssuer = builder.Configuration["JwtSettings:Issuer"];
+var jwtAudience = builder.Configuration["JwtSettings:Audience"];
 
 if (string.IsNullOrWhiteSpace(jwtKey))
 {
     throw new InvalidOperationException(
-        "JWT KEY NOT FOUND. Check Azure setting Jwt__Key."
+        "JWT KEY NOT FOUND. Check Azure setting JwtSettings__Key."
     );
 }
 
 if (string.IsNullOrWhiteSpace(jwtIssuer))
 {
     throw new InvalidOperationException(
-        "JWT ISSUER NOT FOUND. Check Azure setting Jwt__Issuer."
+        "JWT ISSUER NOT FOUND. Check Azure setting JwtSettings__Issuer."
     );
 }
 
 if (string.IsNullOrWhiteSpace(jwtAudience))
 {
     throw new InvalidOperationException(
-        "JWT AUDIENCE NOT FOUND. Check Azure setting Jwt__Audience."
+        "JWT AUDIENCE NOT FOUND. Check Azure setting JwtSettings__Audience."
     );
 }
 
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException(
+        "JWT Key must contain at least 32 bytes for HS256."
+    );
+}
+
+// Authentication
 builder.Services.AddAuthentication(
     JwtBearerDefaults.AuthenticationScheme
 )
@@ -106,6 +111,7 @@ builder.Services.AddAuthentication(
     };
 });
 
+// Authorization
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
@@ -118,7 +124,7 @@ if (app.Environment.IsDevelopment())
 }
 
 // Health Check - No JWT required
-app.MapGet("/Health", () =>
+app.MapGet("/health", () =>
 {
     return Results.Ok(new
     {
@@ -134,6 +140,7 @@ app.UseAuthentication();
 
 app.UseAuthorization();
 
+// Map Controllers
 app.MapControllers();
 
 app.Run();
