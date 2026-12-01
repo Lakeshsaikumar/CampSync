@@ -129,8 +129,6 @@ app.MapGet("/health", () =>
     return Results.Ok("Healthy");
 }).AllowAnonymous();
 
-app.MapControllers();
-
 // Middleware
 app.UseHttpsRedirection();
 
