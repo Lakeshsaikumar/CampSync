@@ -9,6 +9,7 @@ using System.Text;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
 builder.Services.AddEndpointsApiExplorer();
 
 builder.Services.AddSwaggerGen(c =>
@@ -44,28 +45,49 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// Database
+// Database Configuration
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(
         builder.Configuration.GetConnectionString("CampSync")
     )
 );
 
-// JWT - Using your existing Azure setting names
-var jwtKey = builder.Configuration["Jwt:Key"];
-var jwtIssuer = builder.Configuration["Jwt:Issuer"];
-var jwtAudience = builder.Configuration["Jwt:Audience"];
+// JWT Configuration
+// Uses your existing Azure environment variable names.
+
+var jwtKey = builder.Configuration["Jwt:Key"]
+             ?? Environment.GetEnvironmentVariable("Jwt__Key");
+
+var jwtIssuer = builder.Configuration["Jwt:Issuer"]
+                ?? Environment.GetEnvironmentVariable("Jwt__Issuer");
+
+var jwtAudience = builder.Configuration["Jwt:Audience"]
+                  ?? Environment.GetEnvironmentVariable("Jwt__Audience");
 
 if (string.IsNullOrWhiteSpace(jwtKey))
-    throw new InvalidOperationException("Jwt__Key is missing.");
+{
+    throw new InvalidOperationException(
+        "JWT KEY NOT FOUND. Check Azure setting Jwt__Key."
+    );
+}
 
 if (string.IsNullOrWhiteSpace(jwtIssuer))
-    throw new InvalidOperationException("Jwt__Issuer is missing.");
+{
+    throw new InvalidOperationException(
+        "JWT ISSUER NOT FOUND. Check Azure setting Jwt__Issuer."
+    );
+}
 
 if (string.IsNullOrWhiteSpace(jwtAudience))
-    throw new InvalidOperationException("Jwt__Audience is missing.");
+{
+    throw new InvalidOperationException(
+        "JWT AUDIENCE NOT FOUND. Check Azure setting Jwt__Audience."
+    );
+}
 
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+builder.Services.AddAuthentication(
+    JwtBearerDefaults.AuthenticationScheme
+)
 .AddJwtBearer(options =>
 {
     options.TokenValidationParameters = new TokenValidationParameters
@@ -74,8 +96,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         ValidateAudience = true,
         ValidateLifetime = true,
         ValidateIssuerSigningKey = true,
+
         ValidIssuer = jwtIssuer,
         ValidAudience = jwtAudience,
+
         IssuerSigningKey = new SymmetricSecurityKey(
             Encoding.UTF8.GetBytes(jwtKey)
         )
@@ -86,18 +110,28 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Swagger
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
     app.UseSwaggerUI();
 }
 
+// Health Check - No JWT required
+app.MapGet("/Health", () =>
+{
+    return Results.Ok(new
+    {
+        status = "Healthy",
+        message = "API is running"
+    });
+}).AllowAnonymous();
+
+// Middleware
 app.UseHttpsRedirection();
 
-app.MapGet("/Health", () => Results.Ok("Healthy"))
-   .AllowAnonymous();
-
 app.UseAuthentication();
+
 app.UseAuthorization();
 
 app.MapControllers();
